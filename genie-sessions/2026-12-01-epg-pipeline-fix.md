@@ -1,5 +1,5 @@
 # Genie Session State — EPG Pipeline Fix
-**Saved:** 2026-12-01T06:10 UTC (updated 2026-12-01T06:16 UTC)
+**Saved:** 2026-12-01T06:10 UTC (last updated 2026-12-01T15:52 UTC)
 **Author:** Syed Sharjeelullah
 **To resume:** Start a new Genie conversation and say: _"Continue from my last session — read genie-sessions/2026-12-01-epg-pipeline-fix.md from my GitHub repo Syed-Vizio/syedtest"_
 
@@ -7,7 +7,7 @@
 
 ## AGENT INSTRUCTIONS (read this first)
 
-You are resuming an active investigation with Syed. Read this entire file before responding. The 9-step checklist at the bottom is the current work queue — all steps are still TODO. Start by confirming you have read the file and ask which step to begin with. Do not re-explain things already established here unless asked.
+You are resuming an active investigation with Syed. Read this entire file before responding. Check the checklist status at the bottom — some steps are now DONE. Pick up at the first TODO step. Do not re-explain things already established here unless asked.
 
 ---
 
@@ -24,11 +24,9 @@ This Genie agent was already configured with context about the EPG pipeline issu
 ## Investigation Trail: How We Got to the 9 Steps
 
 ### Step A — User asked about the data mess from Oct 27
-
 Syed confirmed the code change broke things from Oct 27 and wanted a fix for the history table with minimal changes, plus a plan for downstream tables. He pasted both the old code (`v2`, ChannelSet API loop) and new code (`v2.1`, sourcechannels API) for comparison.
 
 ### Step B — Code diff analysis
-
 We compared the two notebooks side by side. Key differences found:
 
 | Area | Old code (v2) | New code (v2.1) | Impact |
@@ -37,74 +35,58 @@ We compared the two notebooks side by side. Key differences found:
 | `created_date` | Read from `CreatedDate` field in ChannelSet API response | Listed in `UNAVAILABLE_COLUMNS` → written as `F.lit(None)` | Root cause of NULL gap |
 | `alias_name`, `locked`, `published_date`, `channel_set_id`, `channel_configuration_id` | Read from ChannelSet API | `UNAVAILABLE_COLUMNS` → NULL | Side effects |
 | SCD2 hash | Included `created_date` in `mapping_tbl` | Removed `created_date` from `mapping_tbl` | Correct — avoids phantom re-versioning |
-| Channel closing | No mechanism to close channels absent from API | Added `WHEN NOT MATCHED BY SOURCE` clause (default `close_removed_channels=true`) | **Closed 356 channels incorrectly** |
+| Channel closing | No mechanism to close channels absent from API | Added `WHEN NOT MATCHED BY SOURCE` clause (default `close_removed_channels=true`) | **Closed 361 channels incorrectly** |
 
-### Step C — User challenged: "are you sure about the 300 channels with no is_current=true?"
-
-We ran validation queries. Results confirmed:
-
+### Step C — Validated channel closure numbers
 ```
 total_distinct_airings_keys: 917
 keys_with_current_true:      559
-keys_with_only_false:        881   ← includes channels closed before Oct 27 too
-total_current_true_rows:     559
-total_current_false_rows:    2,207,682
+permanently_closed:          361 (no is_current=true ever)
 ```
 
-### Step D — Investigated when channels were closed
+### Step D — Investigated closure dates
+- Small trickle of closures throughout 2023–2026 — legitimate, from old pipeline
+- **2026-10-27: 356+ channels closed in a single run** — the smoking gun
+- Additional closures after Oct 27 from new API churn
 
-Queried closure dates for all permanently closed channels (no `is_current=true` ever). Found:
-- Small trickle of closures throughout 2023–2026 (1–26 per event) — these were legitimate, from the old pipeline
-- **2026-10-27: 356 channels closed in a single run** — the smoking gun
-- Small additional closures after Oct 27 (8, 1, 2, etc.) — normal churn from the new API
+### Step E — Confirmed all 361 should be restored
+Syed confirmed: every channel should always have its most recent version as `is_current = true`, regardless of whether the new API returns it. All 361 permanently closed channels should be restored.
 
-### Step E — Confirmed the 356 were wrongly closed
+Three groups within the 361:
+- **339 channels**: never seen by new API (`source_api = NULL` on all rows) — restore old API row
+- **22 channels**: seen by new API at some point, then closed again — restore most recent `sourcechannels` row
 
-Queried: of the 356 channels closed on Oct 27, how many got a new `is_current=true` row after?
-- 871 total rows closed on Oct 27
-- 515 got a new current row (these transitioned from old API → new API correctly)
-- **356 got no new current row** — these are the problem channels
+### Step F — created_date is INDEPENDENT of is_current
+- The 361 channels to restore all have valid `created_date` (zero nulls)
+- The 559 current channels are 100% NULL on `created_date`
+- `created_date` not in SCD2 hash — NULL values do not trigger re-versioning
+- Fix Bug 1 (is_current) first, Bug 2 (created_date) second
 
-All 356 have `source_api = NULL` — they came exclusively from the old ChannelSet API and the new `sourcechannels` API simply does not return them. They are real channels that should remain active.
+### Step G — Refined the MERGE approach
+Simple UPDATE would flip ALL historical rows to is_current=true (wrong). Must use MERGE targeting exact row by `airings_key + insert_ts + update_ts` (most recent row per channel). Verified `update_ts` breaks all insert_ts ties — no true duplicates.
 
-### Step F — User confirmed: Option B (restore channels, do not accept closures)
+### Step H — Tested on clone, all checks passed
+Created `dev.agg.watchfreeplus_channels_historical_tbl_v2_clone` as DEEP CLONE of prod.
+Ran MERGE on clone: `num_affected_rows=361, num_updated_rows=361, num_deleted_rows=0, num_inserted_rows=0` ✅
 
-Syed confirmed: channels should NOT be closed just because they don't appear in the API response. The `WHEN NOT MATCHED BY SOURCE` behavior is wrong for this use case.
+Validation results on clone:
+- Check 1: total_current_channels=917, old_api_current=339, new_api_current=578 ✅
+- Check 2: channels_with_no_current_version=0 ✅
+- Check 3: airings_keys_with_duplicate_current=0 ✅
+- Check 4: total_restored=361, restored_old_api=339, restored_new_api=22, restored_but_not_most_recent_row=0 ✅
 
-### Step G — Investigated created_date separately
+**MERGE is validated and ready to run on prod.**
 
-Key question: does `created_date` being NULL contribute to the `is_current` problem?
-
-**Answer: No — they are completely independent.**
-
-Proof from queries run 2026-12-01:
-- The 356 channels to be restored: `null_created_date = 0` — all have valid `created_date` from the old API
-- The 559 current channels: `null_created_date = 559` — 100% NULL, all from new API
-- `created_date` is not in the SCD2 hash in v2.1, so NULL values do not trigger re-versioning
-
-Scope of NULL `created_date` rows:
-- 559 `is_current = true` rows — all NULL
-- 678 historical `is_current = false` rows — all NULL
-- **Total: 1,237 rows** with `source_api = 'sourcechannels'` and `created_date IS NULL`
-
-### Step H — Validated the UPDATE filter
-
-Ran the exact WHERE clause of the proposed UPDATE as a SELECT COUNT(*):
-- **Result: 356** ✅ — the filter is precise and correct
-
-### Step I — Established downstream impact of NULL created_date
-
-From the pre-configured agent knowledge (code-verified):
-- **CRITICAL BREAK**: `prod.clean.clean_sctv_esn_app_channel_v1` — rows with NULL `created_date` excluded from channel mapping helper `get_channel_mapping_by_process_date`; breaks `epg_channel_name` and `epg_channel_category`
-- **BREAK**: `agg_sctv_wfp_revenue_mapping_v2` — channel-name periods built from `created_date`; NULL rows produce gaps in `dl_channel_name`
-- **BREAK**: `prod.agg.epg_airings_to_category_historical_mapping` — category periods built from `created_date`
+### Step I — Downstream impact of NULL created_date (code-verified)
+- **CRITICAL BREAK**: `prod.clean.clean_sctv_esn_app_channel_v1` — NULL rows excluded from channel mapping
+- **BREAK**: `agg_sctv_wfp_revenue_mapping_v2` — gaps in `dl_channel_name`
+- **BREAK**: `prod.agg.epg_airings_to_category_historical_mapping` — category periods
 - **BREAK**: Snowflake views `wfp_revenue_v3`, `wfp_revenue_v2_view`, `wfp_live_channel_sessions_with_channel_names`, `wfp_live_program_sessions_with_channel_names`
-- **PASS-THROUGH** (fixed by source repair): `wfplus_current_and_historical_ota` v1 & v2
-- **INHERITS** (rerun after upstream backfill): `agg_sctv_wfp_revenue_daily_v3`, `agg_sctv_wfp_revenue_daily_token_level_popup_v1`, `project_horizon_base_v1`
+- **PASS-THROUGH**: `wfplus_current_and_historical_ota` v1 & v2
+- **INHERITS**: `agg_sctv_wfp_revenue_daily_v3`, `agg_sctv_wfp_revenue_daily_token_level_popup_v1`, `project_horizon_base_v1`
 
-### Step J — Agreed on the created_date fix approach
-
-Best fix: synthesize `created_date` from `insert_ts` (the pipeline run time when the row is first written). This is semantically equivalent to what the old API provided. `created_date` must stay OUT of the SCD2 hash — it already is in v2.1, and adding it back would cause every daily run to re-version every channel.
+### Step J — created_date fix approach agreed
+Synthesize `created_date` from `insert_ts` in `build_scd_frame()`. Keep it OUT of the SCD2 hash.
 
 ---
 
@@ -112,78 +94,79 @@ Best fix: synthesize `created_date` from `insert_ts` (the pipeline run time when
 
 Two independent bugs introduced by deploying `v2.1` on **2026-10-26**, first bad data **2026-10-27**.
 
-### Bug 1: 356 Channels Wrongly Closed (is_current = false, no current version)
-
-**Root cause:** New `WHEN NOT MATCHED BY SOURCE` clause in merge logic closed all channels not returned by the new `sourcechannels` API. The new API covers ~559 channels; the old pipeline had ~915 active. 356 channels from the old API are not in the new API and were permanently closed.
-
-**Validated:** UPDATE filter returns exactly 356 rows ✅
+### Bug 1: 361 Channels Wrongly Closed (is_current = false, no current version)
+**Root cause:** New `WHEN NOT MATCHED BY SOURCE` clause closed all channels not returned by `sourcechannels` API.
+**Status:** MERGE validated on clone ✅ — ready to run on prod.
 
 ### Bug 2: created_date is NULL for all 1,237 rows since Oct 27
-
-**Root cause:** New API has no `CreatedDate` field. v2.1 notebook explicitly writes `created_date = NULL` via `UNAVAILABLE_COLUMNS`.
-
-**Independent of Bug 1:** The 356 channels to restore all have valid `created_date`. Fix Bug 1 first, Bug 2 second.
+**Root cause:** New API has no `CreatedDate` field. v2.1 writes `created_date = NULL` via `UNAVAILABLE_COLUMNS`.
+**Status:** Not yet started. Fix after Bug 1 is complete on prod.
 
 ---
 
 ## Tables Affected
-- `prod.agg.watchfreeplus_channels_historical_tbl_v2` (primary — v2 job)
-- `prod.agg.watchfreeplus_channels_historical_tbl` (v1 — same issues from 2026-11-05)
+- `prod.agg.watchfreeplus_channels_historical_tbl_v2` (primary — v2 job) ← IN PROGRESS
+- `prod.agg.watchfreeplus_channels_historical_tbl` (v1 — same issues from 2026-11-05) ← NOT STARTED YET
 - Snowflake mirrors: `snowflake_prod.public.watchfreeplus_epg_channels_historical_v2` and `watchfreeplus_epg_channels_historical`
 
 ---
 
-## Complete 9-Step Fix Checklist
-
-All steps are **TODO** as of 2026-12-01T06:10 UTC.
+## Complete 9-Step Fix Checklist (v2 table)
 
 ---
 
 ### Bug 1 Fix — Steps 1–5
 
-**Step 1 — Verify UPDATE count (must = 356):**
-```sql
-SELECT COUNT(*) AS rows_to_restore
-FROM prod.agg.watchfreeplus_channels_historical_tbl_v2
-WHERE is_current = false
-  AND DATE(update_ts) = '2026-10-27'
-  AND (source_api IS NULL OR source_api != 'sourcechannels')
-  AND airings_key NOT IN (
-      SELECT DISTINCT airings_key
-      FROM prod.agg.watchfreeplus_channels_historical_tbl_v2
-      WHERE is_current = true
-  );
--- Must return: 356
-```
+**Step 1 — Verify count ✅ DONE**
+Result: 361 channels to restore (count evolved from 356 → 359 → 361 as daily pipeline kept closing more channels).
+Key insight: original date-based filter was too narrow. Correct approach targets all permanently closed channels regardless of closure date.
 
-**Step 2 — Run the restore UPDATE:**
-```sql
-UPDATE prod.agg.watchfreeplus_channels_historical_tbl_v2
-SET
-    is_current = true,
-    update_ts = current_timestamp()
-WHERE is_current = false
-  AND DATE(update_ts) = '2026-10-27'
-  AND (source_api IS NULL OR source_api != 'sourcechannels')
-  AND airings_key NOT IN (
-      SELECT DISTINCT airings_key
-      FROM prod.agg.watchfreeplus_channels_historical_tbl_v2
-      WHERE is_current = true
-  );
-```
+**Step 2 — Run MERGE on prod ← NEXT ACTION**
 
-**Step 3 — Verify post-restore (must = 915 total, 356 restored, 559 new API):**
+Run this in a Databricks notebook against prod:
+```sql
+MERGE INTO prod.agg.watchfreeplus_channels_historical_tbl_v2 AS target
+USING (
+  SELECT airings_key, insert_ts, update_ts
+  FROM (
+    SELECT
+      airings_key, insert_ts, update_ts,
+      ROW_NUMBER() OVER (
+        PARTITION BY airings_key
+        ORDER BY insert_ts DESC, update_ts DESC
+      ) AS rn
+    FROM prod.agg.watchfreeplus_channels_historical_tbl_v2
+    WHERE is_current = false
+      AND airings_key NOT IN (
+          SELECT DISTINCT airings_key
+          FROM prod.agg.watchfreeplus_channels_historical_tbl_v2
+          WHERE is_current = true
+      )
+  ) ranked
+  WHERE rn = 1
+) AS source
+ON target.airings_key = source.airings_key
+   AND target.insert_ts = source.insert_ts
+   AND target.update_ts = source.update_ts
+   AND target.is_current = false
+WHEN MATCHED THEN
+  UPDATE SET is_current = true, update_ts = current_timestamp();
+```
+Expected result: `num_affected_rows=361, num_updated_rows=361, num_deleted_rows=0, num_inserted_rows=0`
+
+**Step 3 — Verify post-restore on prod (agent runs this after Step 2):**
 ```sql
 SELECT
-  COUNT(DISTINCT airings_key) FILTER (WHERE is_current = true) AS current_channels,
-  COUNT(DISTINCT airings_key) FILTER (WHERE is_current = true AND source_api IS NULL) AS restored_old_api,
-  COUNT(DISTINCT airings_key) FILTER (WHERE is_current = true AND source_api = 'sourcechannels') AS new_api
+  COUNT(DISTINCT airings_key) AS total_current_channels,
+  COUNT(DISTINCT airings_key) FILTER (WHERE source_api IS NULL) AS old_api_current,
+  COUNT(DISTINCT airings_key) FILTER (WHERE source_api = 'sourcechannels') AS new_api_current,
+  COUNT(*) FILTER (WHERE is_current = true) AS total_current_rows
 FROM prod.agg.watchfreeplus_channels_historical_tbl_v2;
--- Expected: 915 total | 356 restored | 559 new API
+-- Expected: ~917 total | 339 old API | 578 new API | 917 rows (no dupes)
 ```
 
 **Step 4 — Rebuild the current table:**
-Trigger `epg_channels_current_table()` or re-run the job so `*_current` picks up all 915 channels.
+Trigger `epg_channels_current_table()` or re-run the job so `*_current` picks up all ~917 channels.
 
 **Step 5 — Code fix in v2.1 notebook (1-line change):**
 ```python
@@ -204,7 +187,7 @@ UPDATE prod.agg.watchfreeplus_channels_historical_tbl_v2
 SET created_date = insert_ts
 WHERE source_api = 'sourcechannels'
   AND created_date IS NULL;
--- Affects 1,237 rows; idempotent (safe to re-run)
+-- Affects ~1,237 rows (may be slightly higher now); idempotent
 ```
 
 **Step 7 — Verify backfill:**
@@ -239,33 +222,36 @@ def build_scd_frame(channels_df, target_schema=None):
         .withColumn("scd2_hash", F.xxhash64(*[F.col(c) for c in mapping_tbl]))
         .withColumn("update_ts", ts)
         .withColumn("insert_ts", ts)
-        .withColumn("created_date", ts)   # ADD THIS LINE — synthesize from pipeline run time
+        .withColumn("created_date", ts)   # ADD THIS LINE
         .withColumn("channel_set_env", F.lit(channel_set_env))
     )
 ```
-**WARNING:** Do NOT add `created_date` back to `mapping_tbl` (the SCD2 hash). It must stay out or every daily run will re-version every channel.
+WARNING: Do NOT add `created_date` back to `mapping_tbl`. It must stay out of the SCD2 hash.
 
 **Step 9 — Rerun downstream jobs after Steps 6–8:**
 - `02_clean_sctv_esn_app_channel` → `prod.clean.clean_sctv_esn_app_channel_v1`
 - `01_agg_sctv_ss_wfp_revenue_reporting_mapping_v2` → `agg_sctv_wfp_revenue_mapping_v2`
 - `epg_channels_to_category_history_table` → `prod.agg.epg_airings_to_category_historical_mapping`
-- Snowflake views (`wfp_revenue_v3`, `wfp_revenue_v2_view`, `wfp_live_channel_sessions_with_channel_names`, `wfp_live_program_sessions_with_channel_names`) self-correct after upstream tables are repaired
+- Snowflake views self-correct after upstream tables are repaired
 
 ---
 
-## Checklist Status
+## Checklist Status (v2 table) — as of 2026-12-01T15:52 UTC
 
 | # | Action | Type | Status |
 |---|---|---|---|
-| 1 | Verify UPDATE count = 356 | SQL validation | TODO |
-| 2 | Run `is_current` restore UPDATE | SQL one-time | TODO |
-| 3 | Verify post-restore count = 915 | SQL validation | TODO |
-| 4 | Rebuild `*_current` table | Job trigger | TODO |
-| 5 | Change `close_removed_channels` default to `false` in v2.1 | Code 1-line | TODO |
-| 6 | Run `created_date` backfill UPDATE (1,237 rows) | SQL one-time | TODO |
-| 7 | Verify 0 NULL `created_date` rows remain | SQL validation | TODO |
-| 8 | Remove `created_date` from `UNAVAILABLE_COLUMNS` + add to `build_scd_frame()` | Code 2-lines | TODO |
-| 9 | Rerun downstream jobs (revenue mapping, channel mapping, category mapping) | Operational | TODO |
+| 1 | Verify count of channels to restore | SQL validation | ✅ DONE — 361 channels |
+| 2 | Run MERGE on prod to restore is_current=true | SQL one-time | ⬜ TODO — NEXT ACTION |
+| 3 | Verify post-restore count on prod | SQL validation | ⬜ TODO |
+| 4 | Rebuild `*_current` table | Job trigger | ⬜ TODO |
+| 5 | Change `close_removed_channels` default to `false` in v2.1 | Code 1-line | ⬜ TODO |
+| 6 | Run `created_date` backfill UPDATE (~1,237 rows) | SQL one-time | ⬜ TODO |
+| 7 | Verify 0 NULL `created_date` rows remain | SQL validation | ⬜ TODO |
+| 8 | Remove `created_date` from `UNAVAILABLE_COLUMNS` + add to `build_scd_frame()` | Code 2-lines | ⬜ TODO |
+| 9 | Rerun downstream jobs | Operational | ⬜ TODO |
+
+## v1 Table Status
+NOT STARTED. Apply same fix after v2 is fully complete (all 9 steps). v1 table: `prod.agg.watchfreeplus_channels_historical_tbl`, same bugs from 2026-11-05.
 
 ---
 
@@ -273,5 +259,3 @@ def build_scd_frame(channels_df, target_schema=None):
 
 Start a new Genie conversation and say exactly:
 > **"Continue from my last session — read genie-sessions/2026-12-01-epg-pipeline-fix.md from my GitHub repo Syed-Vizio/syedtest"**
-
-The agent will read this file and pick up at Step 1 with full context.
