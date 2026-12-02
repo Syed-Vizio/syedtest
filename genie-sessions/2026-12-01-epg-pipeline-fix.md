@@ -1,5 +1,5 @@
 # Genie Session State — EPG Pipeline Fix
-**Saved:** 2026-12-01T06:10 UTC (last updated 2026-12-01T22:58 UTC)
+**Saved:** 2026-12-01T06:10 UTC (last updated 2026-12-02T16:16 UTC)
 **Author:** Syed Sharjeelullah
 **To resume:** Start a new Genie conversation and say: _"Continue from my last session — read genie-sessions/2026-12-01-epg-pipeline-fix.md from my GitHub repo Syed-Vizio/syedtest"_
 
@@ -23,6 +23,32 @@ You are resuming an active investigation with Syed. Read this entire file before
 
 ---
 
+## CORRECTION LOG (read this — prevents re-making past mistakes)
+
+**2026-12-02T16:16 UTC — H1-5 mischaracterized as "backfill," corrected to "single rerun":**
+- Original (wrong) claim: `epg_channels_to_category_history_table` needs a "backfill Oct 27–present" (date-range reruns).
+- Root cause of the mistake: pattern-matched H1-5 against H1-6/H1-9 (which ARE genuinely incremental via `replaceWhere`) without reading H1-5's actual code first.
+- Verified fix: read `dbx_etl/epg/wfplus_epg_channels_history_v2/channels_to_category_history_table.py` in full. It ends with:
+  ```python
+  epg_channels_category_history_df.write.format("delta").mode("overwrite").saveAsTable(epg_airings_to_category_historical_mapping)
+  ```
+  Pure full-table overwrite, no `replaceWhere`, no date filter. It reprocesses the ENTIRE `watchfreeplus_channels_historical_tbl_v2` source table on every run and rebuilds the ENTIRE output table. There is no "backfill window" — one rerun after the source fix (Steps 2-6) fully corrects all history in one shot.
+- **H1-5 is corrected to: single rerun, no backfill loop, no date range.**
+
+**2026-12-02T16:16 UTC — H1-8 re-verified, confirmed correct as originally stated:**
+- Read `dbx_etl/epg/wfplus_epg_channels_history_v2/category_id_to_name_mapping.py` in full.
+- It also does full-table read + full-table SCD2 MERGE (no date filter) for `epg_category_to_name_mapping_tbl`, PLUS a second MERGE at the end that backfills `category_id` directly onto the history table itself (`WHERE a.category_id is null`).
+- Does NOT use `created_date` or `is_current` at all — filters only on `category_id is not null`. Independent of both bugs.
+- **H1-8 confirmed: single rerun, no code change. Run it AFTER Step 2 (is_current restore) so the 361 restored channels can get their category_id backfilled by this job's second MERGE.**
+
+**2026-12-02T16:01 UTC — Checked the other 5 NULL columns (`channel_set_id`, `channel_configuration_id`, `published_date`, `locked`, `alias_name`):**
+- Column lineage + query history confirmed: all 5 flow as pure pass-through into the 4 current-channel tables (H1-1 through H1-4), no filter/join/business-logic usage anywhere.
+- Found one external consumer: Delta Share `datalake_ati_datashare.prod.watchfreeplus_current_channels_ota_and_epg_v2` (ati_breck_* catalogs, different team) — but all usage of these 5 specific columns by that team stopped Oct 13, 2026 (before the bug), looks like dead/exploratory dev work, not an active pipeline.
+- The one ACTIVE `ati_breck_prod` query (`blend_ds_supply_mapping`, 95 runs, still running) selects `epg_channel_name`, not these 5 columns.
+- **Conclusion: no additional downstream backfill/rerun needed because of these 5 columns. They were already an accepted NULL limitation per the original PR design, and nothing consumes them meaningfully.**
+
+---
+
 ## VALIDATION METHODOLOGY (completed 2026-12-01T22:58 UTC)
 
 All verification queries were validated using BOTH positive and negative controls, run multiple times:
@@ -31,8 +57,9 @@ All verification queries were validated using BOTH positive and negative control
 - **Idempotency test**: confirmed re-running the Step 2 MERGE source subquery and Step 4 UPDATE filter against the already-fixed clone both return 0 rows — safe to re-run without side effects.
 - **Schema compatibility**: confirmed via DESCRIBE TABLE that `is_current` (boolean), `created_date`/`insert_ts`/`update_ts` (timestamp), `airings_key`/`source_api` (string) have IDENTICAL types in v1 and v2 — the same SQL works unmodified on both tables.
 - **Cross-check via 2 independent query constructions**: HAVING/subquery method and LEFT JOIN method both returned 361 for both tables, 3 separate times each.
+- **Hole-hunting (2026-12-01T22:58 UTC)**: checked for NULL is_current / NULL insert_ts/update_ts (0 found, both tables — not a risk). Checked pipeline run cadence: v2 runs ~2x/day with ~12hr gaps (08:10, 20:10 UTC); v1 runs ~5-6x/day with ~4hr gaps (03:10, 07:08, 11:12, 15:09, 19:08 UTC). Real finding: narrow race-condition risk if manual MERGE/UPDATE collides with a scheduled pipeline run — Delta Lake's optimistic concurrency would cause a transient failure (not data corruption); mitigation is to time execution right after a known run, or just retry on failure (confirmed idempotent).
 
-All numbers below are triple/quadruple validated as of 2026-12-01T22:53 UTC.
+All numbers below are triple/quadruple validated as of 2026-12-01T22:53 UTC (re-confirm before executing — counts drift daily).
 
 | Metric | v2 | v1 |
 |---|---|---|
@@ -43,8 +70,6 @@ All numbers below are triple/quadruple validated as of 2026-12-01T22:53 UTC.
 | NULL airings_key anywhere | 0 | 0 |
 | Existing duplicate current rows | 0 | 0 |
 | Overlap of closed channels between v1 and v2 | 360 of 361 identical |
-
-**Note:** counts for "channels to restore" and "created_date to backfill" drift slightly over time since the broken pipeline keeps running daily. Always re-run the Step 1 and Step 4 verification queries immediately before executing the actual MERGE/UPDATE — do not rely on cached numbers from this file.
 
 ---
 
@@ -170,7 +195,7 @@ FROM prod.agg.watchfreeplus_channels_historical_tbl WHERE source_api = 'sourcech
 
 ### Phase 4 — Downstream reruns (after both v1 and v2 are fixed)
 
-See full hop-1/hop-2 action plan below (unchanged from prior save).
+See full hop-1/hop-2 action plan below (H1-5 and H1-8 CORRECTED this update).
 
 ---
 
@@ -178,17 +203,17 @@ See full hop-1/hop-2 action plan below (unchanged from prior save).
 
 ### HOP 1 — Direct downstream of v2 and v1 history tables
 
-| # | Table | Job | Action needed | How |
-|---|---|---|---|---|
-| H1-1 | `prod.agg.watchfreeplus_current_channels_tbl_v2` | `03_epg_watchfreeplus_channels_historical_and_current_v2` | Rerun once — auto-corrects | Trigger job |
-| H1-2 | `prod.agg.watchfreeplus_current_channels_tbl` | `03_epg_watchfreeplus_channels_historical_and_current` | Rerun once — auto-corrects | Trigger job |
-| H1-3 | `prod.agg.watchfreeplus_current_channels_ota_and_epg_v2` | `wfplus_current_and_historical_ota_v2` | Rerun once — auto-corrects | Trigger job |
-| H1-4 | `prod.agg.watchfreeplus_current_channels_ota_and_epg` | `wfplus_current_and_historical_ota` | Rerun once — auto-corrects | Trigger job |
-| H1-5 | `prod.agg.epg_airings_to_category_historical_mapping` | `epg_channels_to_category_history_table` | Backfill Oct 27–present | Rerun job for backfill window |
-| H1-6 | `prod.agg.agg_sctv_wfp_revenue_mapping_v2` | `01_agg_sctv_ss_wfp_revenue_reporting_mapping_v2` | Backfill Nov 6–Dec 2 | Orchestrator notebook: start_date=2026-11-06, end_date=2026-12-02, environment=prod |
-| H1-7 | `prod.agg.agg_sctv_wfp_revenue_mapping_v2_popup` | Same job as H1-6 | Same run as H1-6 | — |
-| H1-8 | `prod.agg.epg_category_to_name_mapping_tbl` | `epg_category_id_to_name_mapping_job` | Rerun once — auto-corrects | Trigger job |
-| H1-9 | `prod.clean.clean_sctv_esn_app_channel_v1` | `02_clean_sctv_esn_app_channel` | Backfill Oct 27–Dec 1 | Rerun per landing_date via process_date parameter |
+| # | Table | Job | Action needed | How | Code-verified? |
+|---|---|---|---|---|---|
+| H1-1 | `prod.agg.watchfreeplus_current_channels_tbl_v2` | `03_epg_watchfreeplus_channels_historical_and_current_v2` | Single rerun — auto-corrects | Trigger job | Yes (full overwrite) |
+| H1-2 | `prod.agg.watchfreeplus_current_channels_tbl` | `03_epg_watchfreeplus_channels_historical_and_current` | Single rerun — auto-corrects | Trigger job | Yes (full overwrite) |
+| H1-3 | `prod.agg.watchfreeplus_current_channels_ota_and_epg_v2` | `wfplus_current_and_historical_ota_v2` | Single rerun — auto-corrects | Trigger job | Yes (full overwrite) |
+| H1-4 | `prod.agg.watchfreeplus_current_channels_ota_and_epg` | `wfplus_current_and_historical_ota` | Single rerun — auto-corrects | Trigger job | Yes (full overwrite) |
+| H1-5 | `prod.agg.epg_airings_to_category_historical_mapping` | `epg_channels_to_category_history_table` | **CORRECTED: Single rerun — NOT a backfill.** Full table overwrite (`mode("overwrite")`, no `replaceWhere`), reprocesses entire source table every run. No code change. | Trigger job once after Steps 2-6 | **Yes — read full source `channels_to_category_history_table.py` 2026-12-02** |
+| H1-6 | `prod.agg.agg_sctv_wfp_revenue_mapping_v2` | `01_agg_sctv_ss_wfp_revenue_reporting_mapping_v2` | Backfill Nov 6–Dec 2 (genuinely incremental via process_date param) | Orchestrator notebook: start_date=2026-11-06, end_date=2026-12-02, environment=prod | Yes (read full notebook source) |
+| H1-7 | `prod.agg.agg_sctv_wfp_revenue_mapping_v2_popup` | Same job as H1-6 | Same run as H1-6 | — | Yes |
+| H1-8 | `prod.agg.epg_category_to_name_mapping_tbl` | `epg_category_id_to_name_mapping_job` | Single rerun — auto-corrects (full-table MERGE + history table category_id backfill, no date filter, no code change). Run AFTER Step 2 (is_current restore) so restored channels get category_id filled. | Trigger job once after Step 2 | **Yes — read full source `category_id_to_name_mapping.py` 2026-12-02** |
+| H1-9 | `prod.clean.clean_sctv_esn_app_channel_v1` | `02_clean_sctv_esn_app_channel` | Backfill Oct 27–Dec 1 (genuinely incremental via replaceWhere landing_date) | Rerun per landing_date via process_date parameter | Yes (read full notebook source, uses `get_channel_mapping_by_process_date` + `replaceWhere`) |
 
 ### HOP 2 — Downstream of hop-1 tables
 
@@ -198,7 +223,7 @@ See full hop-1/hop-2 action plan below (unchanged from prior save).
 | H2-2 | H1-6/H1-7 | `prod.agg.agg_sctv_wfp_revenue_daily_token_level_popup_v1` | `03_agg_sctv_ss_wfp_token_level_ad_revenue_data_v1` | Backfill | Rerun after H1-6 |
 | H2-3 | H1-6 | `prod.agg.sctv_wfp_revenue_daily_finance_v1` | DBSQL view | Auto-corrects | No action |
 | H2-4 | H1-1 | `prod.clean.project_horizon_base_v1` | `01_project_horizon_base_table_v1` | Rerun | After H1-1 |
-| H2-5 | H1-5+H1-8 | `prod.agg.wfp_mobile_live_channel_sessions_pip_and_guide` | `03_dbx_wfp_mobile_channel_and_wf+_sessionization_v1` | Backfill | After H1-5 |
+| H2-5 | H1-5+H1-8 | `prod.agg.wfp_mobile_live_channel_sessions_pip_and_guide` | `03_dbx_wfp_mobile_channel_and_wf+_sessionization_v1` | Single rerun (both upstream sources are now full-overwrite, not incremental) | After H1-5 and H1-8 |
 | H2-7 | H1-3 | `prod.agg.niffler_session_with_channel_names_v1` | View | Auto-corrects | No action |
 | H2-8 | H1-3 | `prod.agg.niffler_session_by_videostate_with_channel_names_v1` | View | Auto-corrects | No action |
 | H2-9 | H1-9 | `prod.sample.clean_sctv_esn_app_channel_1pct_token` | `03_clean_sctv_esn_app_channel_sample` | Backfill | After H1-9 |
@@ -218,7 +243,7 @@ DAG schedule: `0 17 2 * *` (2nd of month, 5pm MT). Hardcoded 1-month lookback, n
 
 ---
 
-## Checklist Status — as of 2026-12-01T22:58 UTC
+## Checklist Status — as of 2026-12-02T16:16 UTC
 
 | # | Action | v2 Clone | v2 Prod | v1 Prod |
 |---|---|---|---|---|
@@ -229,9 +254,9 @@ DAG schedule: `0 17 2 * *` (2nd of month, 5pm MT). Hardcoded 1-month lookback, n
 | 5-8 | Code fix (3 changes, 1 file) | N/A | ⬜ TODO (covers both) | |
 | 6 | created_date backfill | ✅ DONE | ⬜ TODO (1,267) | ⬜ TODO (1,276) |
 | 7 | Verify 0 NULL created_date | ✅ DONE | ⬜ TODO | ⬜ TODO |
-| 9 | Downstream reruns | N/A | ⬜ TODO | ⬜ TODO |
+| 9 | Downstream reruns (H1-5, H1-8 corrected to single rerun; others unchanged) | N/A | ⬜ TODO | ⬜ TODO |
 
-All verification query logic validated 3-4x via positive control (clone), negative control (unfixed prod), idempotency tests, and schema compatibility checks. Ready for prod execution.
+All verification query logic validated 3-4x via positive control (clone), negative control (unfixed prod), idempotency tests, and schema compatibility checks. Hole-hunting completed (pipeline run cadence / concurrency risk documented). H1-5 and H1-8 downstream characterization code-verified against actual notebook source 2026-12-02. Ready for prod execution.
 
 ---
 
