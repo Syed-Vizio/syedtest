@@ -1,4 +1,6 @@
-> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-prod-backfill-final-state.md | Next: (none yet - this is the LATEST file)
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-prod-backfill-final-state.md | Next: genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md | Latest: genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md
+
+> UPDATE 2026-12-08 ~20:55 UTC: the NEXT STEPS below are partly outdated. A newer file covers the v1 category fix, the full downstream grid and the remaining plan. Corrections: the sample job parameters (environment, process_date = landing_date + 1) are now code-verified; the revenue mapping orchestrator was found (job id 455824332401593) and the user already ran it; blend_ds_supply_mapping, the category mapping tables and the mobile table were refreshed by their daily jobs after the repair.
 
 # Genie Session State - clean_sctv_esn_app_channel_v1 backfill COMPLETE and validated
 **Saved:** 2026-12-08 ~10:58 UTC.
@@ -23,7 +25,7 @@ The per-day MERGE backfill of epg_channel_name and epg_channel_category in prod.
 - Sample job 03_clean_sctv_esn_app_channel_sample (job_id 209980428357061): cron 18 15 6 * * ? America/Boise (about 13:15 UTC daily); it reads this table. Its parameter name process_date is NOT verified.
 - Prod table is an external (upgraded) Delta table, so SHALLOW CLONE is not possible; tests were done on a 1% sample table (dev.clean.sctv_backfill_test, dropped after the test passed).
 
-## NEXT STEPS (plain order, nothing below has been started)
+## NEXT STEPS (plain order, nothing below has been started) - SUPERSEDED, see the Next file
 1. Re-run the 1% sample table (prod.sample.clean_sctv_esn_app_channel_1pct_token) for landing_date 2026-10-28..2026-12-06: job 209980428357061, process_date = landing_date + 1. First verify in the Jobs UI that it accepts a process_date parameter and that it overwrites per day (replaceWhere).
 2. Revenue chain, in this order: (a) revenue mapping tables agg_sctv_wfp_revenue_mapping_v2 and its popup table: process_date ascending 2026-11-06..2026-12-07 (job 01_agg_sctv_ss_wfp_revenue_reporting_mapping_v2; first_run must be False; note it reads the V1 history table; the orchestrator notebook was not found in the repo; the mapping MERGE never deletes rows so compare dl_channel_name per supply_tag_id afterwards); (b) then for each activity_date 2026-11-05..2026-12-06: agg_sctv_wfp_revenue_daily_v3 first, then the token-level popup table (it reads daily v3 for the same day); (c) then blend_ds_supply_mapping rerun.
 3. Other single reruns: project_horizon_base_v1 (last write Dec 3), mobile sessionization (last write Dec 7 13:34, before the repair).
