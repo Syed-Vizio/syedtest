@@ -1,3 +1,5 @@
+> **History chain (FIRST file)** | Index: genie-sessions/INDEX.md | Previous: (none) | Next: genie-sessions/2026-12-08-epg-backfill-order.md | **Latest - read this too for where we left off: genie-sessions/2026-12-08-prod-backfill-final-state.md**
+
 # Genie Session State — EPG Pipeline Fix
 **Saved:** 2026-12-01T06:10 UTC (last updated 2026-12-02T16:16 UTC)
 **Author:** Syed Sharjeelullah
@@ -257,6 +259,8 @@ DAG schedule: `0 17 2 * *` (2nd of month, 5pm MT). Hardcoded 1-month lookback, n
 | 9 | Downstream reruns (H1-5, H1-8 corrected to single rerun; others unchanged) | N/A | ⬜ TODO | ⬜ TODO |
 
 All verification query logic validated 3-4x via positive control (clone), negative control (unfixed prod), idempotency tests, and schema compatibility checks. Hole-hunting completed (pipeline run cadence / concurrency risk documented). H1-5 and H1-8 downstream characterization code-verified against actual notebook source 2026-12-02. Ready for prod execution.
+
+> NOTE (added 2026-12-08): this checklist is STALE. The restore and created_date backfill on prod v1 and v2 were done on 2026-12-07 (see genie-sessions/2026-12-08-epg-backfill-order.md). Current state is in the LATEST file named in INDEX.md.
 
 ---
 
