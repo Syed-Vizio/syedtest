@@ -1,0 +1,5 @@
+# H1-9 backfill method (saved 2026-12-08 ~04:30 UTC)
+Table: prod.clean.clean_sctv_esn_app_channel_v1. Job: 02_clean_sctv_esn_app_channel (job_id 269790854804779), no native schedule, triggered by Airflow DAG smartcast_raw_clean_impression_applaunch_homescreen_parent (retries=2).
+Notebook: dbx_etl/sctv/02_clean_sctv_esn_app_channel_v1.py (repo vizio-data-platform/data_lake). Param process_date; processes landing_date = process_date - 1; replaceWhere landing_date = D. Reads prod.agg.watchfreeplus_channels_historical_tbl_v2 via get_channel_mapping_by_process_date (created_date <= D) + get_channel_mapping_cleaned.
+Method chosen: re-run the production job once per day with process_date = D + 1, serially, landing_date 2026-10-26 .. 2026-12-06 (idempotent; overlap harmless). Do not hand-write a MERGE: notebook also applies OTA/ANTENNA name logic.
+Limits: Genie has no SELECT on the table, so damage per date was not measured; user must run the check SQL. Job concurrency/parameter settings not visible in system tables.
