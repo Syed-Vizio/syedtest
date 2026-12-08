@@ -1,3 +1,5 @@
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-h1-9-backfill-method.md | Next: genie-sessions/2026-12-08-h1-9-validated-plan.md | Latest: genie-sessions/2026-12-08-prod-backfill-final-state.md
+
 # Status check 2026-12-08 ~04:45 UTC (all tables readable now)
 - History v1/v2: corrected (920/920 current, 0 closed, 0 NULL created_date).
 - epg_category_to_name_mapping_tbl (60 rows) and epg_airings_to_category_historical_mapping (920/920 channels): corrected. 3 NULL category_id = old test channels 93VHOME, 98MattTest, 98WurlTest101.
