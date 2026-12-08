@@ -1,10 +1,12 @@
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-h1-9-validated-plan.md | Next: (none yet - this is the LATEST file)
+
 # Genie Session State - FINAL prod backfill of clean_sctv_esn_app_channel_v1 (continuation)
 **Saved:** 2026-12-08 ~07:15 UTC. Continues: genie-sessions/2026-12-01-epg-pipeline-fix.md, 2026-12-08-epg-backfill-order.md, 2026-12-08-h1-9-backfill-method.md, 2026-12-08-h1-9-validated-plan.md, 2026-12-08-status-check.md
 **Resume prompt:** "Continue from my last session - read genie-sessions/2026-12-08-prod-backfill-final-state.md and genie-sessions/2026-12-01-epg-pipeline-fix.md from Syed-Vizio/syedtest"
 **Style the user wants:** talk in plain numbered steps (no H1-x labels), short, no markdown tables, every claim validated before giving code.
 
 ## WHERE WE ARE (one paragraph)
-The EPG history tables are repaired (920 channels current, 0 closed, 0 NULL created_date; restore landed 2026-12-07). The step being worked now is backfilling epg_channel_name and epg_channel_category in prod.clean.clean_sctv_esn_app_channel_v1 for landing_date 2026-10-27..2026-12-06 with a per-day targeted MERGE. The sample apply test PASSED (user confirmed; evidence: test table dev.clean.sctv_backfill_test was dropped, which the script only does after SAMPLE TEST PASSED). The prod pre-check (APPLY=False, all 41 days) was run by the user and matched my validated numbers exactly. NEXT ACTION = run the final prod script with APPLY=True in two batches. As of this save, NOTHING HAS BEEN WRITTEN TO PROD for this backfill.
+The EPG history tables are repaired (920 channels current, 0 closed, 0 NULL created_date; restore landed 2026-12-07). The step being worked now is backfilling epg_channel_name and epg_channel_category in prod.clean.clean_sctv_esn_app_channel_v1 for landing_date 2026-10-27..2026-12-06 with a per-day targeted MERGE. The sample apply test PASSED (user confirmed; evidence: test table dev.clean.sctv_backfill_test was dropped, which the script only does after SAMPLE TEST PASSED). The prod pre-check (APPLY=False, all 41 days) was run by the user and matched my validated numbers exactly. NEXT ACTION = run the final prod script below with APPLY=True in two batches. As of this save, NOTHING HAS BEEN WRITTEN TO PROD for this backfill.
 
 ## Facts established today (2026-12-08)
 - Prod target table is an EXTERNAL (upgraded, path-based) Delta table: column mapping mode name, no deletion vectors. SHALLOW CLONE is NOT possible (error CANNOT_SHALLOW_CLONE_NON_UC_MANAGED_TABLE_AS_SOURCE_OR_TARGET). Test instead on a 1% sample table (dev.clean.sctv_backfill_test).
@@ -160,4 +162,4 @@ if APPLY:
 
 ## Housekeeping
 - This session's saves happen per turn when the user asks; Genie cannot run background timers (1-minute auto-save is not possible).
-- The 2026-12-01 file still says its own header "last updated 2026-12-02"; it was not edited today. Always read this file too at session start.
+- All history files are linked by the chain line at their top and by genie-sessions/INDEX.md (added 2026-12-08 ~07:20 UTC). Convention for new saves is in INDEX.md.
