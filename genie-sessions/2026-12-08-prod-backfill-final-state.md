@@ -1,4 +1,6 @@
-> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-h1-9-validated-plan.md | Next: (none yet - this is the LATEST file)
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-h1-9-validated-plan.md | Next: genie-sessions/2026-12-08-backfill-complete-validated.md | Latest: genie-sessions/2026-12-08-backfill-complete-validated.md
+
+> UPDATE 2026-12-08 ~10:58 UTC: the prod backfill described below has been RUN and VALIDATED (see the Next file). Statements below such as "nothing has been written to prod" are historical (as of ~07:15 UTC).
 
 # Genie Session State - FINAL prod backfill of clean_sctv_esn_app_channel_v1 (continuation)
 **Saved:** 2026-12-08 ~07:15 UTC. Continues: genie-sessions/2026-12-01-epg-pipeline-fix.md, 2026-12-08-epg-backfill-order.md, 2026-12-08-h1-9-backfill-method.md, 2026-12-08-h1-9-validated-plan.md, 2026-12-08-status-check.md
