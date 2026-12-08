@@ -1,3 +1,5 @@
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-status-check.md | Next: genie-sessions/2026-12-08-prod-backfill-final-state.md | Latest: genie-sessions/2026-12-08-prod-backfill-final-state.md
+
 # H1-9 validated plan (saved 2026-12-08 ~05:10 UTC)
 ## Source check
 - created_date NULL count = 0 in v1 and v2; new loads after repair (v2 21:39 UTC 12-07, v1 23:10 UTC 12-07 and 03:08 UTC 12-08) have created_date = insert_ts. Pipeline fix works for new rows.
@@ -10,3 +12,4 @@
 - Separate issue: ANTENNA rows with no name 12.5% (10-20) -> 14.8% (10-27) -> 21.9% (12-07). Not touched by this fix.
 ## Decision
 Targeted per-day MERGE of epg_channel_name + epg_channel_category (non-ANTENNA, airingsKey not null), landing 2026-10-27..2026-12-06. 12-07 already clean. Test first on SHALLOW CLONE. Daily job observed running ~11:2x, ~12:1x, ~23:0x, ~00:xx UTC: avoid those windows for recent partitions.
+## Update (2026-12-08 ~07:15 UTC): shallow clone is NOT possible (prod table is external). The test was done on a 1% sample table instead and passed. Details and final script: genie-sessions/2026-12-08-prod-backfill-final-state.md
