@@ -1,3 +1,5 @@
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-epg-backfill-order.md | Next: genie-sessions/2026-12-08-status-check.md | Latest: genie-sessions/2026-12-08-prod-backfill-final-state.md
+
 # H1-9 backfill method (updated 2026-12-08 ~04:55 UTC)
 Table: prod.clean.clean_sctv_esn_app_channel_v1. Delta, partitioned by landing_date, 267.7 TB, 1.4M files, column mapping on, ~5B rows/day (~1.1-1.3B with airingsKey).
 Job 02_clean_sctv_esn_app_channel (269790854804779), Airflow-triggered, notebook dbx_etl/sctv/02_clean_sctv_esn_app_channel_v1.py (process_date -> landing_date = process_date-1, replaceWhere).
