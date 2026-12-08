@@ -1,3 +1,5 @@
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-01-epg-pipeline-fix.md | Next: genie-sessions/2026-12-08-h1-9-backfill-method.md | Latest: genie-sessions/2026-12-08-prod-backfill-final-state.md
+
 # Genie Session State - EPG backfill order (continuation of 2026-12-01-epg-pipeline-fix.md)
 **Saved:** 2026-12-08 ~04:20 UTC
 **Resume prompt:** "Continue from my last session - read genie-sessions/2026-12-08-epg-backfill-order.md and genie-sessions/2026-12-01-epg-pipeline-fix.md from Syed-Vizio/syedtest"
