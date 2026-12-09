@@ -1,9 +1,7 @@
-> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md | Next: (none yet - this is the LATEST file)
+> **History chain** | Index: genie-sessions/INDEX.md | Previous: genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md | Next: genie-sessions/2026-12-09-experian-dag-parametrize.md | Latest: genie-sessions/2026-12-09-experian-dag-parametrize.md
 
 # Genie Session State - 2026-12-09: 1% sample backfill running, Snowflake views investigated
-**Saved:** 2026-12-09 ~16:33 UTC.
-**Resume prompt:** "Resume from last session"
-**Style:** plain numbered steps, no H1-x labels, short and clear, no dancing tables, validate before code.
+**Saved:** 2026-12-09 ~16:33 UTC. See the Next file for the Experian DAG parametrization plan and updated downstream status.
 
 ## WHERE WE ARE
 1% sample table backfill is running (job 03_clean_sctv_esn_app_channel_sample_backfill, id 559217638592357). As of ~16:05 UTC, 7 of 40 days done (10-28 to 11-03), each day taking 8-10 min. Expected to finish ~20:00 UTC today. All EPG sources and downstream hop-1 tables are fixed and clean. Brian from the Snowflake team confirmed the channel-name views as the starting point for validating downstream Snowflake.
@@ -49,15 +47,7 @@ WHAT IS NOT STEPS 15/16:
 Steps 15 and 16 in the plan are about Databricks ad revenue tables (agg_sctv_wfp_revenue_daily_v3 and token-level popup), which are completely separate from Brian's session-viewership views. The revenue tables do NOT feed into Brian's views.
 
 ## REMAINING WORK AFTER SAMPLE BACKFILL FINISHES
-In priority order:
-1. Final check SQL on the sample table: expect 0 days stale.
-2. Tell Brian to run his two SELECT queries and validate. If his DAG ran since Dec 8 it should be fine.
-3. Decide steps 15/16 (revenue rerun): only needed if Databricks category users exist. Ask finance/Scenic Mode owners. If yes: orchestrator dbx_etl/wfp_revenue_report/orchestrator_02_..._daily_v3.py start_date=2026-11-05, end_date=2026-12-08, environment=prod. Then orchestrator_03_token_level... same dates.
-4. project_horizon_base_v1: one rerun of job 01_project_horizon_base_table_v1 (id 871057654196976). No write since Dec 3.
-5. Experian: rerun October and November manually in Snowflake.
-6. Decisions: parental_control_level (ask Snowflake/ThoughtSpot owners), mobile sessionization (marked out of scope).
-7. Clean up dev tables: drop wfp_hist_v1_test, wfp_cur_v1_test, wfp_forced_keys in dev.agg.
-8. PR 2563: confirm merged and promoted, v1 job path confirmed pointing at the merged v1.1 file.
+See the Next file (2026-12-09-experian-dag-parametrize.md) for the full updated list.
 
 ## KEY JOB IDS QUICK REFERENCE
 - Sample backfill job running: 559217638592357 (03_clean_sctv_esn_app_channel_sample_backfill)
