@@ -1,19 +1,20 @@
 # Genie session history - INDEX
-**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-08 ~21:00 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
+**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-09 ~16:35 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
 **Read this file first in every new session, then read the LATEST file below.**
 
 ## LATEST file (read this for "where we left off")
-genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md
+genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md
 
 ## Chain, oldest to newest (each file starts with a "History chain" line pointing to its Previous and Next file)
-1. genie-sessions/2026-12-01-epg-pipeline-fix.md - root cause, code fix, repair of history tables, full downstream action plan (H1/H2 numbering is used only inside this file). Saved 2026-12-01, last updated 2026-12-02.
-2. genie-sessions/2026-12-08-epg-backfill-order.md - verified status on Dec 8, code-verified date semantics per job, corrected execution order. Saved ~04:20 UTC.
+1. genie-sessions/2026-12-01-epg-pipeline-fix.md - root cause, code fix, repair of history tables, full downstream action plan. Saved 2026-12-01, last updated 2026-12-02.
+2. genie-sessions/2026-12-08-epg-backfill-order.md - verified status on Dec 8, code-verified date semantics per job. Saved ~04:20 UTC.
 3. genie-sessions/2026-12-08-h1-9-backfill-method.md - backfill method for clean_sctv_esn_app_channel_v1 and dry-run results. Updated ~04:55 UTC.
 4. genie-sessions/2026-12-08-status-check.md - status of all tables at ~04:45 UTC.
 5. genie-sessions/2026-12-08-h1-9-validated-plan.md - validated as-of mapping and decision (targeted per-day MERGE). Saved ~05:10 UTC.
-6. genie-sessions/2026-12-08-prod-backfill-final-state.md - sample test passed, final prod script, per-day validated numbers, next steps (written before the prod backfill ran). Saved ~07:15 UTC.
-7. genie-sessions/2026-12-08-backfill-complete-validated.md - prod backfill of clean_sctv_esn_app_channel_v1 DONE (10-28..12-06, 40 MERGEs) and validated; list of writers on the table. Saved ~10:58 UTC.
-8. genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md - LATEST: v1 empty-category problem found and FIXED (data top-up plus PR 2563, prod run verified), parental_control_level finding, full downstream status grid (hop 1/2/3, Databricks and Snowflake), remaining work with job ids and orchestrators. Saved ~20:55 UTC.
+6. genie-sessions/2026-12-08-prod-backfill-final-state.md - sample test passed, final prod script, per-day validated numbers. Saved ~07:15 UTC.
+7. genie-sessions/2026-12-08-backfill-complete-validated.md - prod backfill of clean_sctv_esn_app_channel_v1 DONE (10-28..12-06, 40 MERGEs). Saved ~10:58 UTC.
+8. genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md - v1 empty-category found and FIXED (PR 2563), downstream status grid, remaining work with job ids. Saved ~20:55 UTC.
+9. genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md - LATEST: 1% sample backfill running (job 559217638592357, 7 of 40 days done as of 16:05 UTC), Snowflake views investigated per Brian's message (views are live and already correct; base tables may need Snowflake DAG backfill by Brian's team). Saved ~16:33 UTC.
 
 ## Convention for every new save (moving forward)
 1. Create the new file genie-sessions/YYYY-MM-DD-<topic>.md.
@@ -30,3 +31,4 @@ genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md
 - Plain numbered steps; do not use the H1-x / H2-x labels when talking to the user.
 - Short and clear. A formatted table that "dances" on screen is unreadable for the user: keep table cells a few words, or use a numbered list.
 - Everything validated with read-only queries before giving code; be explicit about what cannot be tested (writes, running Python, tables the agent cannot read).
+- Do not mention "the sample notebook" or "Genie scripts" to the user; just give the code or job name directly.
