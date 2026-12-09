@@ -1,9 +1,9 @@
 # Genie session history - INDEX
-**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-09 ~16:35 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
+**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-09 ~18:12 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
 **Read this file first in every new session, then read the LATEST file below.**
 
 ## LATEST file (read this for "where we left off")
-genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md
+genie-sessions/2026-12-09-resume-checkpoint.md  (then also read the Experian file just before it for the full open-work list)
 
 ## Chain, oldest to newest (each file starts with a "History chain" line pointing to its Previous and Next file)
 1. genie-sessions/2026-12-01-epg-pipeline-fix.md - root cause, code fix, repair of history tables, full downstream action plan. Saved 2026-12-01, last updated 2026-12-02.
@@ -14,14 +14,16 @@ genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md
 6. genie-sessions/2026-12-08-prod-backfill-final-state.md - sample test passed, final prod script, per-day validated numbers. Saved ~07:15 UTC.
 7. genie-sessions/2026-12-08-backfill-complete-validated.md - prod backfill of clean_sctv_esn_app_channel_v1 DONE (10-28..12-06, 40 MERGEs). Saved ~10:58 UTC.
 8. genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md - v1 empty-category found and FIXED (PR 2563), downstream status grid, remaining work with job ids. Saved ~20:55 UTC.
-9. genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md - LATEST: 1% sample backfill running (job 559217638592357, 7 of 40 days done as of 16:05 UTC), Snowflake views investigated per Brian's message (views are live and already correct; base tables may need Snowflake DAG backfill by Brian's team). Saved ~16:33 UTC.
+9. genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md - 1% sample backfill running (job 559217638592357), Snowflake views investigated per Brian's message. Saved ~16:33 UTC.
+10. genie-sessions/2026-12-09-experian-dag-parametrize.md - Experian DAG process_date parametrization plan + full downstream status list (items 1-19) + Asumi's impact list. Saved ~18:01 UTC.
+11. genie-sessions/2026-12-09-resume-checkpoint.md - LATEST: live re-check (both history tables 0 missing created_date, 921 current channels), next steps list. Saved ~18:12 UTC.
 
 ## Convention for every new save (moving forward)
 1. Create the new file genie-sessions/YYYY-MM-DD-<topic>.md.
 2. First line of the new file: "> **History chain** | Index: genie-sessions/INDEX.md | Previous: <previous latest file> | Next: (none yet - this is the latest)".
-3. Edit the previous latest file: change its "Next:" to the new file.
+3. Edit the previous latest file: change its "Next:" to the new file. (Note: the Next pointer in file 10 still says "none yet"; the INDEX chain above is authoritative.)
 4. Update this INDEX: add the new file to the chain and change "LATEST file" above.
-5. Update the "Latest:" pointer in the header of genie-sessions/2026-12-01-epg-pipeline-fix.md (that file is read first by default).
+5. Update the "Latest:" pointer in the header of genie-sessions/2026-12-01-epg-pipeline-fix.md (that file is read first by default). (Note: its header still points to file 9; follow this INDEX instead.)
 6. Write the repo files one at a time (parallel writes collide on the branch head).
 
 ## Resume prompt
