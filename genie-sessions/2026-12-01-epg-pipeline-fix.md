@@ -1,4 +1,4 @@
-> **History chain (FIRST file)** | Index: genie-sessions/INDEX.md | Previous: (none) | Next: genie-sessions/2026-12-08-epg-backfill-order.md | **Latest - read this too for where we left off: genie-sessions/2026-12-08-v1-category-fix-and-downstream-plan.md**
+> **History chain (FIRST file)** | Index: genie-sessions/INDEX.md | Previous: (none) | Next: genie-sessions/2026-12-08-epg-backfill-order.md | **Latest - read this too for where we left off: genie-sessions/2026-12-09-sample-backfill-and-snowflake-views.md**
 
 # Genie Session State — EPG Pipeline Fix
 **Saved:** 2026-12-01T06:10 UTC (last updated 2026-12-02T16:16 UTC)
