@@ -1,9 +1,9 @@
 # Genie session history - INDEX
-**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-09 ~20:10 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
+**Created:** 2026-12-08 ~07:20 UTC (updated 2026-12-14 ~15:45 UTC). **Topic:** WatchFree+ EPG created_date repair, v1 category fix and downstream backfills.
 **Read this file first in every new session, then read the LATEST file below.**
 
 ## LATEST file (read this for "where we left off")
-genie-sessions/2026-12-09-revenue-backfill-plan.md  (status given to Asumi + revenue backfill plan). Also read 2026-12-09-experian-code-review.md (corrected Experian plan, minimal change, no delete in code) and 2026-12-09-resume-checkpoint.md (open-work list).
+genie-sessions/2026-12-14-status-recheck-and-revenue-step1.md  (live recheck Dec 14, ordered open-work list, revenue v3 backfill started). Also read 2026-12-09-revenue-backfill-plan.md (orchestrator code facts and date mapping) and 2026-12-09-experian-code-review.md (corrected Experian plan, minimal change, no delete in code).
 
 ## Chain, oldest to newest (each file starts with a "History chain" line pointing to its Previous and Next file)
 1. genie-sessions/2026-12-01-epg-pipeline-fix.md - root cause, code fix, repair of history tables, full downstream action plan. Saved 2026-12-01, last updated 2026-12-02.
@@ -18,12 +18,13 @@ genie-sessions/2026-12-09-revenue-backfill-plan.md  (status given to Asumi + rev
 10. genie-sessions/2026-12-09-experian-dag-parametrize.md - first Experian DAG process_date plan + full downstream status list (items 1-19) + Asumi's impact list. Saved ~18:01 UTC. (Operator-params part is superseded by file 12.)
 11. genie-sessions/2026-12-09-resume-checkpoint.md - live re-check (both history tables 0 missing created_date, 921 current channels), next steps list. Saved ~18:12 UTC.
 12. genie-sessions/2026-12-09-experian-code-review.md - DAG + 4 scripts read from staging; corrected minimal plan (no operator params, no delete in code, leave current_date()+5), stale-row check via date_added, caveats. Saved ~18:30 UTC.
-13. genie-sessions/2026-12-09-revenue-backfill-plan.md - LATEST: status for Asumi, live findings (all live revenue Nov 4-Dec 7 has no category in v3; popup table all rows Nov 10-Dec 7), orchestrator code facts and date mapping. Saved ~20:10 UTC.
+13. genie-sessions/2026-12-09-revenue-backfill-plan.md - status for Asumi, live findings (all live revenue Nov 4-Dec 7 has no category in v3; popup table all rows Nov 10-Dec 7), orchestrator code facts and date mapping. Saved ~20:10 UTC (updated 22:55).
+14. genie-sessions/2026-12-14-status-recheck-and-revenue-step1.md - LATEST: Dec 14 live recheck (EPG history clean, 921 current; v3 live category still missing Nov 4-Dec 7), ordered open-work list, revenue v3 backfill started. Saved ~15:45 UTC.
 
 ## Convention for every new save (moving forward)
 1. Create the new file genie-sessions/YYYY-MM-DD-<topic>.md.
 2. First line of the new file: "> **History chain** | Index: genie-sessions/INDEX.md | Previous: <previous latest file> | Next: (none yet - this is the latest)".
-3. Edit the previous latest file: change its "Next:" to the new file. (Note: the Next pointers in files 10-12 still say "none yet"; the INDEX chain above is authoritative.)
+3. Edit the previous latest file: change its "Next:" to the new file. (Note: the Next pointers in files 10-13 still say "none yet"; the INDEX chain above is authoritative.)
 4. Update this INDEX: add the new file to the chain and change "LATEST file" above.
 5. Update the "Latest:" pointer in the header of genie-sessions/2026-12-01-epg-pipeline-fix.md (that file is read first by default). (Note: its header still points to file 9; follow this INDEX instead.)
 6. Write the repo files one at a time (parallel writes collide on the branch head).
